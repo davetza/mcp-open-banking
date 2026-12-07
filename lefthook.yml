@@ -1,0 +1,14 @@
+# Pre-commit hooks managed by lefthook (https://lefthook.dev).
+# The secrets scan is the highest-value check: it catches credentials before
+# they leave the machine (Codex PR review only sees them after push). It
+# replaces the removed commit-blocking hook system.
+# wrangler-check omitted: worker config lives in worker/ with no package.json,
+# so a pre-commit dry-run would fetch wrangler over the network every commit.
+pre-commit:
+  parallel: true
+  commands:
+    secrets:
+      run: gitleaks git --staged --redact
+    shellcheck:
+      glob: "*.sh"
+      run: shellcheck {staged_files}

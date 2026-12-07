@@ -1,0 +1,53 @@
+name = "gocardless-mcp"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+# Disable the default *.workers.dev URL — reachable only via the custom domain.
+# Same posture as freeagent/snaptrade (ADR-033).
+workers_dev = false
+
+# Custom domain on the example.com zone. Wrangler creates the DNS record on
+# deploy. OAuth-protected MCP endpoint: https://gocardless-mcp.example.com/mcp
+routes = [
+  { pattern = "gocardless-mcp.example.com", custom_domain = true },
+]
+
+[vars]
+WORKER_PUBLIC_HOST = "gocardless-mcp.example.com"
+
+# --- KV namespaces (create with `wrangler kv namespace create <BINDING>` and
+#     paste the printed id over each REPLACE_AFTER_KV_CREATE_* placeholder) ---
+
+# REQUIRED by @cloudflare/workers-oauth-provider. Issued tokens, clients, PKCE.
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# GoCardless partner token bundle (single key gc:token). Re-mintable from
+# secrets, so no rotation race.
+[[kv_namespaces]]
+binding = "GC_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Rate-limit response cache (balances/details/institutions). Kept SEPARATE from
+# GC_KV so a cache flush can never touch token state.
+[[kv_namespaces]]
+binding = "DATA_CACHE"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# Secrets (set via `wrangler secret put`, never in this file):
+#   wrangler secret put GOCARDLESS_SECRET_ID    — GoCardless partner secret id
+#   wrangler secret put GOCARDLESS_SECRET_KEY   — MASTER credential (P0). Leak =
+#                                                 read access to every linked bank.
+#   wrangler secret put ADMIN_SECRET            — gates /authorize. openssl rand -hex 32.
+
+[observability]
+enabled = true
+
+# Workers Rate Limiting (free-tier). 10 req/60s/IP, gates POST /oauth/register
+# against DCR flood. Distinct namespace_id from freeagent/snaptrade.
+[[unsafe.bindings]]
+name = "DCR_RATELIMIT"
+type = "ratelimit"
+namespace_id = "9102"
+simple = { limit = 10, period = 60 }
